@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수입상품 판매가 계산기</title>
+<meta name="claude:search" content="수입상품의 개당 원가와 국내 판매가를 계산하는 도구. 공급률, 현지 세금, 수수료, 배송비, 환율 여유, 수입 세금, 통관비, 판매 수수료, 가격대별 목표 이익률, 올림 단위를 직접 정하고 상품 목록을 넣으면 원가, 판매가, 이익률, 최대 할인율을 보여 준다. 엑셀에서 붙여넣고 결과를 복사할 수 있다. 마진 계산기, 수입 원가 계산표.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1d3d);--ink:light-dark(#0b1f4b,#e8edf8);--mute:light-dark(#53607e,#9fabc6);--line:light-dark(#d7dce8,#22325a);--band:#0b1f4b;--hot:#e0115f;--hot-soft:light-dark(#fde6ef,#3a0a22);--warn:light-dark(#a4122e,#ff7d95);--field:light-dark(#f6f8fc,#0a1630)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,42px)}
+h2{font-size:20px}
+h3{font-size:16px;margin-bottom:10px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:#fff}
+header p{margin:8px 0 0;color:#c8d2ea;max-width:64ch}
+.layout{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stack>*+*{margin-top:14px}
+details.set{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+details.set>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:14px 18px;min-height:52px;font-weight:700}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-left:auto}
+details.set[open]>summary::after{transform:rotate(-135deg)}
+details.set>summary .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--band);color:#fff;font-size:13px;flex:none}
+:root[data-theme=dark] details.set>summary .n{background:#2a4a9c}
+.body{padding:0 18px 18px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:8px;align-items:center;margin-top:10px}
+.f label{font-size:15px}
+.f small{display:block;color:var(--mute);font-size:13px}
+.u{position:relative}
+.u input{padding-right:34px}
+.u span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:14px;pointer-events:none}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;width:100%}
+textarea{min-height:90px;font-size:14px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.tiers{width:100%;border-collapse:collapse;margin-top:6px}
+.tiers td{padding:4px 2px;vertical-align:middle}
+.tiers td:first-child{font-size:14px;color:var(--mute);white-space:nowrap;padding-right:6px}
+button{font:inherit;cursor:pointer;min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;font-weight:600}
+button.p{background:var(--hot);border-color:var(--hot);color:#fff}
+button.x{min-height:36px;width:36px;padding:0;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.err{color:var(--warn);font-weight:600}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.k{font-size:14px;color:var(--mute)}
+.big{font-size:clamp(24px,3vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big.hot{color:var(--hot)}
+.bar{display:flex;height:40px;border-radius:10px;overflow:hidden;margin:18px 0 8px;background:var(--line)}
+.bar div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden}
+.keys{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute)}
+.keys span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.scroll{overflow-x:auto}
+table.list{width:100%;border-collapse:collapse;font-size:15px}
+table.list th{font-size:13px;color:var(--mute);font-weight:600;text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.list td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.list td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.list input{min-height:38px;padding:6px 8px}
+table.list tr.sel td{background:var(--hot-soft)}
+table.list tr{cursor:pointer}
+.w-name{min-width:84px}.w-num{width:86px;min-width:76px}
+table.list th,table.list td{padding-left:4px;padding-right:4px}
+.steps{width:100%;border-collapse:collapse;font-size:15px}
+.steps td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.steps td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps code{display:block;font-size:12px;color:var(--mute);font-family:inherit}
+.steps tr.t td{font-weight:800}
+.neg{color:var(--warn)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.note{font-size:13px;color:var(--mute)}
+.status{min-height:1.5em;font-size:14px;font-weight:600;margin-top:8px}
+@media(max-width:600px){.f{grid-template-columns:minmax(0,1fr) 120px}table.list{font-size:14px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>수입상품 판매가 계산기</h1>
+<p>내 기준(공급률, 수수료, 환율, 세금, 목표 이익률)을 한 번 넣어 두면, 상품마다 정가나 매입가만 넣어도 개당 원가와 판매가가 계산됩니다.</p>
+</div></header>
+
+<main class="band"><div class="wrap layout">
+
+<aside class="stack" aria-label="내 기준 설정">
+<div class="row" style="justify-content:space-between"><h2>내 기준</h2><button type="button" id="reset">예시 값으로 되돌리기</button></div>
+<p class="note" style="margin:0">처음 값은 예시예요. 내 기준으로 바꾸면 이 브라우저에 저장됩니다.</p>
+
+<details class="set" open>
+<summary><span class="n">1</span>현지 구매</summary>
+<div class="body">
+<div class="f"><label for="cur">현지 통화 이름</label><input id="cur" type="text"></div>
+<div class="f"><label for="s">공급률<small>매입가 = 정가 × 공급률</small></label><div class="u"><input id="s" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+<div class="f"><label for="t">현지 세금<small>매입가에 붙는 비율</small></label><div class="u"><input id="t" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+<div class="f"><label for="feeMode">거래처 수수료 방식</label><select id="feeMode"><option value="amt">개당 금액</option><option value="pct">매입가의 %</option></select></div>
+<div class="f"><label for="fee">거래처 수수료<small id="fee-sub">개당</small></label><div class="u"><input id="fee" type="number" step="any" inputmode="decimal"><span id="fee-unit"></span></div></div>
+<div class="f"><label for="ship">국제 배송비<small>개당</small></label><div class="u"><input id="ship" type="number" step="any" inputmode="decimal"><span data-cur></span></div></div>
+<div class="f"><label for="etcMode">기타 비용 방식<small>포장, 검수, 현지 운송 등</small></label><select id="etcMode"><option value="amt">개당 금액</option><option value="pct">매입가의 %</option></select></div>
+<div class="f"><label for="etc">기타 비용<small id="etc-sub">개당</small></label><div class="u"><input id="etc" type="number" step="any" inputmode="decimal"><span id="etc-unit"></span></div></div>
+<div class="f"><label for="pf">해외 결제 수수료<small>위 합계 대비</small></label><div class="u"><input id="pf" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+</div>
+</details>
+
+<details class="set" open>
+<summary><span class="n">2</span>환율</summary>
+<div class="body">
+<div class="f"><label for="fxu">환율 기준 단위</label><select id="fxu"><option value="1">1단위당</option><option value="100">100단위당</option></select></div>
+<div class="f"><label for="fx">실제 환율<small>원</small></label><div class="u"><input id="fx" type="number" step="any" inputmode="decimal"><span>원</span></div></div>
+<div class="f"><label for="fxb">환율 여유분<small>실제 환율에 더하는 비율</small></label><div class="u"><input id="fxb" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+<div class="f"><label for="fxm">최저 적용 환율<small>비우면 없음</small></label><div class="u"><input id="fxm" type="number" step="any" inputmode="decimal"><span>원</span></div></div>
+<p class="hint" id="fx-out"></p>
+</div>
+</details>
+
+<details class="set" open>
+<summary><span class="n">3</span>수입</summary>
+<div class="body">
+<div class="f"><label for="d">수입 세금<small>원화 환산 합계 대비 예상 비율</small></label><div class="u"><input id="d" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+<div class="f"><label for="cMode">통관 비용 방식</label><select id="cMode"><option value="per">개당 금액</option><option value="total">총액÷수량</option></select></div>
+<div class="f"><label for="c">통관 비용<small id="c-sub">개당</small></label><div class="u"><input id="c" type="number" step="any" inputmode="decimal"><span>원</span></div></div>
+<div class="f" id="cQty-row"><label for="cQty">총 수량<small>이번 통관 전체 개수</small></label><div class="u"><input id="cQty" type="number" step="any" inputmode="numeric"><span>개</span></div></div>
+<p class="hint" id="c-out"></p>
+</div>
+</details>
+
+<details class="set" open>
+<summary><span class="n">4</span>국내 판매</summary>
+<div class="body">
+<div class="f"><label for="vat">판매가에 부가세 포함</label><select id="vat"><option value="1">포함 (10%)</option><option value="0">미포함</option></select></div>
+<div class="f"><label for="q">결제·판매 수수료<small>판매가 대비</small></label><div class="u"><input id="q" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+<div class="f"><label for="ru">판매가 올림 단위</label><select id="ru"><option value="1">올림 없음</option><option value="10">10원</option><option value="100">100원</option><option value="500">500원</option><option value="1000">1,000원</option></select></div>
+<h3 style="margin-top:16px">목표 이익률 <span class="note">(현지 정가 구간별)</span></h3>
+<table class="tiers"><tbody id="tiers"></tbody></table>
+<div class="row" style="margin-top:6px"><button type="button" id="tier-add">구간 추가</button></div>
+<p class="hint">이익률은 부가세 포함 판매가 대비예요. 구간을 하나만 두면 모든 상품에 같은 이익률이 적용됩니다.</p>
+<div class="f"><label for="disc">할인율 확인<small>할인 판매 시 이익률 보기</small></label><div class="u"><input id="disc" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+<div class="f"><label for="minm">최소 이익률<small>최대 할인율 계산 기준</small></label><div class="u"><input id="minm" type="number" step="any" inputmode="decimal"><span>%</span></div></div>
+</div>
+</details>
+<p class="err" id="set-err" role="alert"></p>
+</aside>
+
+<section class="stack" aria-label="상품과 계산 결과">
+<div class="card">
+<div class="row" style="justify-content:space-between"><h2>상품 목록</h2>
+<div class="row"><button type="button" id="add">상품 추가</button><button type="button" id="copy" class="p">결과 복사</button></div></div>
+<p class="hint">정가와 매입가 중 하나만 넣어도 돼요. 빈 쪽은 공급률로 계산합니다. 행을 누르면 아래에 계산 과정이 나옵니다.</p>
+<div class="scroll" style="margin-top:10px"><table class="list">
+<thead><tr><th>상품명</th><th>정가 (<span data-cur></span>)</th><th>매입가 (<span data-cur></span>)</th><th style="text-align:right">개당 원가</th><th style="text-align:right">판매가</th><th style="text-align:right">이익률</th><th></th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p class="note" id="sample-note">처음 상품 3개는 예시입니다.</p>
+<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">엑셀에서 붙여넣기</summary>
+<p class="hint">엑셀에서 상품명, 정가, 매입가 세 열을 복사해 붙여넣으세요. 머리글 줄은 자동으로 건너뜁니다.</p>
+<textarea id="paste" aria-label="엑셀에서 붙여넣을 내용"></textarea>
+<div class="row" style="margin-top:8px"><button type="button" id="paste-add">목록에 추가</button><button type="button" id="paste-replace">목록 바꾸기</button></div>
+</details>
+<div class="status" id="status" role="status"></div>
+<textarea id="copy-box" hidden readonly aria-label="복사할 결과"></textarea>
+</div>
+
+<div class="card" id="detail">
+<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 id="d-name">상품</h2></div>
+<div class="sum">
+<div><div class="k">판매가</div><div class="big" id="d-s">–</div><div class="k" id="d-s2"></div></div>
+<div><div class="k">이익률</div><div class="big hot" id="d-m">–</div><div class="k" id="d-m2"></div></div>
+<div><div class="k" id="d-dk">할인 판매 이익률</div><div class="big" id="d-dm">–</div><div class="k" id="d-dm2"></div></div>
+</div>
+<div class="bar" id="bar" aria-hidden="true"></div>
+<div class="keys" id="keys"></div>
+<div class="cols" style="margin-top:18px">
+<div><h3>개당 원가</h3><table class="steps"><tbody id="t-cost"></tbody></table></div>
+<div><h3>판매가와 이익</h3><table class="steps"><tbody id="t-sale"></tbody></table></div>
+</div>
+</div>
+</section>
+
+</div></main>
+
+<script>
+{
+const DEF={cur:'엔',s:60,t:10,feeMode:'amt',fee:0,ship:300,etcMode:'amt',etc:0,pf:3,fxu:'100',fx:930,fxb:3,fxm:'',d:20,cMode:'per',c:0,cQty:'',vat:'1',q:3,ru:'100',disc:10,minm:10,
+ tiers:[{max:1000,rate:25},{max:5000,rate:30},{max:null,rate:35}]};
+const SAMPLE=[{n:'예시 상품 A',p:1200,b:''},{n:'예시 상품 B',p:'',b:2400},{n:'예시 상품 C',p:6800,b:3900}];
+const KEY='import-price-calc-v1';
+const FIELDS=['cur','s','t','feeMode','fee','ship','etcMode','etc','pf','fxu','fx','fxb','fxm','d','cMode','c','cQty','vat','q','ru','disc','minm'];
+const $=id=>document.getElementById(id);
+const EPS=1e-9;
+let st,rows,sel=0,sample=true;
+
+function load(){
+ try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.st&&v.rows){st=Object.assign(structuredClone(DEF),v.st);rows=v.rows;sample=!!v.sample;return}}catch(e){}
+ st=structuredClone(DEF);rows=structuredClone(SAMPLE);sample=true;
+}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({st,rows,sample}))}catch(e){}}
+
+const numv=v=>{if(v===''||v==null)return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/[,\s원엔¥$€₩%]/g,''));return isFinite(n)?n:NaN};
+const fmt=(v,d=0)=>v.toLocaleString('ko-KR',{maximumFractionDigits:d});
+const won=(v,d=0)=>fmt(v,d)+'원';
+const pct=v=>(v*100).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// 설정 검사: 계산에 쓸 숫자 묶음과 오류 목록
+function cfg(){
+ const g=k=>numv(st[k]),e=[];
+ const c={s:g('s')/100,t:(g('t')??0)/100,fee:g('fee')??0,ship:g('ship')??0,etc:g('etc')??0,pf:(g('pf')??0)/100,u:Number(st.fxu)||1,fx:g('fx'),fxb:(g('fxb')??0)/100,fxm:g('fxm'),d:(g('d')??0)/100,c:g('c')??0,vat:st.vat==='1',q:(g('q')??0)/100,ru:Number(st.ru)||1,disc:(g('disc')??0)/100,minm:(g('minm')??0)/100};
+ if(!(c.s>0))e.push('공급률은 0보다 커야 해요.');
+ if(!(c.fx>0))e.push('실제 환율을 넣어 주세요.');
+ for(const k of ['t','fee','ship','etc','pf','fxb','d','c','q'])if(isNaN(c[k])||c[k]<0)e.push('수수료, 세금, 비용은 0 이상이어야 해요.');
+ // 거래처 수수료: 개당 금액 또는 매입가 대비 %
+ c.feePct=st.feeMode==='pct';if(c.feePct)c.fee=c.fee/100;
+ c.etcPct=st.etcMode==='pct';if(c.etcPct)c.etc=c.etc/100;
+ // 통관 비용: 개당 금액 또는 총액 ÷ 총 수량
+ c.cTotal=st.cMode==='total';c.cQty=g('cQty');c.cAll=c.c;
+ if(c.cTotal){if(c.c>0&&!(c.cQty>0))e.push('통관 비용을 나눌 총 수량을 넣어 주세요.');c.c=c.c>0&&c.cQty>0?c.c/c.cQty:0}
+ if(c.fxm!==null&&isNaN(c.fxm))e.push('최저 적용 환율이 숫자가 아니에요.');
+ if(!(c.disc>=0&&c.disc<1))e.push('할인율은 0% 이상 100% 미만이어야 해요.');
+ c.tiers=st.tiers.map(t=>({max:t.max===null?null:numv(t.max),rate:numv(t.rate)/100}));
+ if(c.tiers.some(t=>isNaN(t.rate)||t.rate<0||(t.max!==null&&!(t.max>0))))e.push('목표 이익률 구간을 확인해 주세요.');
+ c.fxApplied=c.fx>0?Math.max(c.fx*(1+c.fxb),c.fxm>0?c.fxm:0):NaN;
+ c.F=c.fxApplied/c.u;
+ c.vs=c.vat?1/1.1:1;
+ return {c,e:[...new Set(e)]};
+}
+function tierOf(c,P){for(const t of c.tiers){if(t.max===null||P<=t.max+EPS)return t}return c.tiers[c.tiers.length-1]}
+
+function calc(c,r){
+ const P0=numv(r.p),B0=numv(r.b);
+ if(P0===null&&B0===null)return {err:'정가나 매입가를 넣어 주세요'};
+ if(P0!==null&&!(P0>0))return {err:'정가 값 확인'};
+ if(B0!==null&&!(B0>0))return {err:'매입가 값 확인'};
+ const P=P0!==null?P0:B0/c.s,B=B0!==null?B0:P0*c.s;
+ const tax=B*c.t,feeAmt=c.feePct?B*c.fee:c.fee,etcAmt=c.etcPct?B*c.etc:c.etc,sub=B+tax+feeAmt+c.ship+etcAmt,pay=sub*c.pf,local=sub+pay;
+ const krw=local*c.F,duty=krw*c.d,C=krw+duty+c.c;
+ const M=tierOf(c,P).rate,div=c.vs-c.q-M;
+ if(!(div>0))return {err:'목표 이익률과 수수료 합이 너무 커요'};
+ const raw=C/div,S=Math.ceil(raw/c.ru-EPS)*c.ru;
+ const VAT=S-S*c.vs,Fee=S*c.q,Profit=S-VAT-Fee-C,Margin=Profit/S;
+ const DP=S*(1-c.disc),DProfit=DP*c.vs-DP*c.q-C,DMargin=DProfit/DP;
+ const mm=c.vs-c.q-c.minm,Dmax=mm>0?1-C/(mm*S):NaN;
+ return {P,B,P0,B0,tax,feeAmt,etcAmt,sub,pay,local,krw,duty,C,M,raw,S,VAT,Fee,Profit,Margin,DP,DProfit,DMargin,Dmax};
+}
+
+function renderSettings(){
+ for(const k of FIELDS){const el=$(k);if(document.activeElement!==el)el.value=st[k]??''}
+ renderTiers();
+}
+function renderTiers(){
+ let prev=0;
+ $('tiers').innerHTML=st.tiers.map((t,i)=>{
+  const last=i===st.tiers.length-1;
+  const lab=last?`${prev?fmt(Number(prev))+' 초과':'모든 정가'}`:`~ <input data-ti="${i}" data-tk="max" type="number" step="any" inputmode="decimal" value="${esc(t.max??'')}" aria-label="${i+1}번 구간 정가 상한" style="width:100px;display:inline-block"> 이하`;
+  prev=t.max??prev;
+  return `<tr><td>${lab}</td><td><div class="u"><input data-ti="${i}" data-tk="rate" type="number" step="any" inputmode="decimal" value="${esc(t.rate??'')}" aria-label="${i+1}번 구간 목표 이익률"><span>%</span></div></td><td>${st.tiers.length>1?`<button type="button" class="x" data-tdel="${i}" aria-label="${i+1}번 구간 삭제">✕</button>`:''}</td></tr>`;
+ }).join('');
+}
+
+function render(){
+ const {c,e}=cfg();
+ document.querySelectorAll('[data-cur]').forEach(x=>x.textContent=st.cur||'');
+ $('set-err').textContent=e.join(' ');
+ const fp=st.feeMode==='pct',ct=st.cMode==='total',ep=st.etcMode==='pct';
+ $('etc-unit').textContent=ep?'%':(st.cur||'');$('etc-sub').textContent=ep?'매입가 대비':'개당';
+ $('fee-unit').textContent=fp?'%':(st.cur||'');$('fee-sub').textContent=fp?'매입가 대비':'개당';
+ $('c-sub').textContent=ct?'이번 통관 총액':'개당';$('cQty-row').hidden=!ct;
+ $('c-out').textContent=ct&&c.cQty>0?`개당 통관 비용: ${won(c.c,2)}`:'';
+ $('fx-out').textContent=c.fxApplied>0?`적용 환율: 현지 통화 ${c.u}당 ${fmt(c.fxApplied,2)}원`:'';
+ const res=rows.map(r=>e.length?{err:'기준 설정을 확인해 주세요'}:calc(c,r));
+ const tb=$('rows');
+ const focusKey=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.rk:null;
+ if(tb.children.length!==rows.length||!focusKey){
+  tb.innerHTML=rows.map((r,i)=>`<tr data-i="${i}"><td><input class="w-name" data-ri="${i}" data-rk="n" value="${esc(r.n??'')}" aria-label="${i+1}번 상품명"></td><td><input class="w-num" data-ri="${i}" data-rk="p" type="text" inputmode="decimal" value="${esc(r.p??'')}" aria-label="${i+1}번 정가"></td><td><input class="w-num" data-ri="${i}" data-rk="b" type="text" inputmode="decimal" value="${esc(r.b??'')}" aria-label="${i+1}번 매입가"></td><td class="n" data-o="c"></td><td class="n" data-o="s"></td><td class="n" data-o="m"></td><td><button type="button" class="x" data-del="${i}" aria-label="${i+1}번 상품 삭제">✕</button></td></tr>`).join('');
+ }
+ [...tb.children].forEach((tr,i)=>{
+  const o=res[i];tr.classList.toggle('sel',i===sel);
+  const cC=tr.querySelector('[data-o=c]'),cS=tr.querySelector('[data-o=s]'),cM=tr.querySelector('[data-o=m]');
+  if(o.err){cC.textContent='';cS.innerHTML=`<span class="err">${esc(o.err)}</span>`;cM.textContent=''}
+  else{cC.textContent=won(o.C);cS.textContent=won(o.S);cM.textContent=pct(o.Margin)}
+  const pi=tr.querySelector('[data-rk=p]'),bi=tr.querySelector('[data-rk=b]');
+  pi.placeholder=!o.err&&o.P0===null?fmt(o.P,1):'';bi.placeholder=!o.err&&o.B0===null?fmt(o.B,1):'';
+ });
+ $('sample-note').hidden=!sample;
+ renderDetail(c,res[sel],rows[sel]);
+ persist();
+}
+
+function renderDetail(c,o,r){
+ $('d-name').textContent=r?(r.n||`${sel+1}번 상품`):'상품';
+ const clear=()=>{['d-s','d-m','d-dm'].forEach(i=>$(i).textContent='–');['d-s2','d-m2','d-dm2','bar','keys','t-cost','t-sale'].forEach(i=>$(i).innerHTML='')};
+ if(!r||!o||o.err){clear();if(o&&o.err)$('d-s2').innerHTML=`<span class="err">${esc(o.err)}</span>`;return}
+ const cu=st.cur||'';
+ $('d-s').textContent=won(o.S);
+ $('d-s2').textContent=c.ru>1?`${fmt(c.ru)}원 단위 올림`:'올림 없음';
+ $('d-m').textContent=pct(o.Margin);
+ $('d-m2').textContent=`목표 ${pct(o.M)} · 이익 ${won(o.Profit)}`;
+ $('d-dk').textContent=`${fmt(c.disc*100,1)}% 할인 시 이익률`;
+ $('d-dm').textContent=pct(o.DMargin);$('d-dm').classList.toggle('neg',o.DMargin<0);
+ $('d-dm2').textContent=`할인가 ${won(o.DP)} · ${isFinite(o.Dmax)?`이익률 ${pct(c.minm)} 지키려면 최대 ${o.Dmax>0?pct(o.Dmax):'0%'} 할인`:''}`;
+ const parts=[['원가',o.C,'#0b1f4b'],['부가세',o.VAT,'#5a6b93'],['수수료',o.Fee,'#9aa6c4'],['이익',o.Profit,'#e0115f']].filter(p=>p[1]>0);
+ $('bar').innerHTML=parts.map(([k,v,col])=>`<div style="flex:0 0 ${v/o.S*100}%;background:${col}">${v/o.S>0.12?k:''}</div>`).join('');
+ $('keys').innerHTML=parts.map(([k,v,col])=>`<span style="--c:${col}">${k} ${pct(v/o.S)}</span>`).join('');
+ const L=(a,b,f,t)=>`<tr class="${t?'t':''}"><td>${a}${f?`<code>${f}</code>`:''}</td><td>${b}</td></tr>`;
+ $('t-cost').innerHTML=[
+  L('현지 정가',fmt(o.P,2)+cu,o.P0===null?'매입가 ÷ 공급률':''),
+  L('매입가',fmt(o.B,2)+cu,o.B0===null?'정가 × 공급률':''),
+  L('현지 세금',fmt(o.tax,2)+cu,`매입가 × ${fmt(c.t*100,2)}%`),
+  L('거래처 수수료',fmt(o.feeAmt,2)+cu,c.feePct?`매입가 × ${fmt(c.fee*100,2)}%`:'개당'),
+  L('국제 배송비',fmt(c.ship,2)+cu,'개당'),
+  L('기타 비용',fmt(o.etcAmt,2)+cu,c.etcPct?`매입가 × ${fmt(c.etc*100,2)}%`:'개당'),
+  L('해외 결제 수수료',fmt(o.pay,2)+cu,`위 합계 × ${fmt(c.pf*100,2)}%`),
+  L('현지 비용 합계',fmt(o.local,2)+cu,'',1),
+  L('원화 환산',won(o.krw,2),`적용 환율 ${fmt(c.fxApplied,2)}원 / ${c.u}${cu}`),
+  L('수입 세금 (예상)',won(o.duty,2),`원화 환산 × ${fmt(c.d*100,2)}%`),
+  L('통관 비용',won(c.c,2),c.cTotal?`총 ${won(c.cAll)} ÷ ${fmt(c.cQty||0)}개`:'개당'),
+  L('개당 원가',won(o.C,2),'',1)
+ ].join('');
+ $('t-sale').innerHTML=[
+  L('목표 이익률',pct(o.M),'현지 정가 구간 기준'),
+  L('계산된 판매가',won(o.raw,2),`원가 ÷ (${c.vat?'1/1.1':'1'} − ${fmt(c.q*100,2)}% − 목표 이익률)`),
+  L('판매가',won(o.S),c.ru>1?`${fmt(c.ru)}원 단위 올림`:'',1),
+  L('판매 부가세',won(o.VAT,2),c.vat?'판매가 ÷ 11':'미포함'),
+  L('결제·판매 수수료',won(o.Fee,2),`판매가 × ${fmt(c.q*100,2)}%`),
+  L('개당 원가',won(o.C,2)),
+  L('이익',won(o.Profit,2),'판매가 − 부가세 − 수수료 − 원가',1),
+  L('이익률',pct(o.Margin),'이익 ÷ 판매가',1)
+ ].join('');
+}
+
+// 입력 처리
+document.querySelector('aside').addEventListener('input',e=>{
+ const el=e.target;
+ if(el.dataset.ti!==undefined){const t=st.tiers[+el.dataset.ti];t[el.dataset.tk]=el.value===''?'':el.value;if(el.dataset.tk==='max')renderTiersLabels();}
+ else if(FIELDS.includes(el.id))st[el.id]=el.value;
+ render();
+});
+function renderTiersLabels(){
+ // 상한 입력 중에는 입력칸을 다시 그리지 않고 마지막 구간 이름만 바꾼다.
+ const lastRow=$('tiers').lastElementChild;if(!lastRow)return;
+ const prev=st.tiers.length>1?st.tiers[st.tiers.length-2].max:0;
+ lastRow.firstElementChild.textContent=prev?`${fmt(Number(prev))} 초과`:'모든 정가';
+}
+document.querySelector('aside').addEventListener('change',e=>{if(e.target.dataset.ti!==undefined){
+ const t=st.tiers.slice(0,-1).filter(x=>x.max!==''&&x.max!==null).sort((a,b)=>a.max-b.max);st.tiers=[...t,st.tiers[st.tiers.length-1]];renderTiers();render()}});
+$('tiers').addEventListener('click',e=>{const i=e.target.dataset.tdel;if(i===undefined)return;
+ const k=+i;if(k===st.tiers.length-1){st.tiers.splice(k,1);st.tiers[st.tiers.length-1].max=null}else st.tiers.splice(k,1);renderTiers();render()});
+$('tier-add').addEventListener('click',()=>{
+ const last=st.tiers[st.tiers.length-1],prevMax=st.tiers.length>1?Number(st.tiers[st.tiers.length-2].max)||0:0;
+ st.tiers.splice(st.tiers.length-1,0,{max:prevMax?prevMax*2:1000,rate:last.rate});renderTiers();render()});
+$('reset').addEventListener('click',()=>{st=structuredClone(DEF);renderSettings();render();$('status').textContent='기준을 예시 값으로 되돌렸어요.'});
+
+const tb=$('rows');
+tb.addEventListener('input',e=>{const el=e.target;if(el.dataset.ri===undefined)return;rows[+el.dataset.ri][el.dataset.rk]=el.value;sample=false;sel=+el.dataset.ri;render()});
+tb.addEventListener('focusin',e=>{const i=e.target.dataset.ri;if(i!==undefined&&+i!==sel){sel=+i;render()}});
+tb.addEventListener('click',e=>{
+ const d=e.target.closest('[data-del]');
+ if(d){rows.splice(+d.dataset.del,1);if(!rows.length)rows.push({n:'',p:'',b:''});sel=Math.min(sel,rows.length-1);sample=false;tb.innerHTML='';render();return}
+ const tr=e.target.closest('tr[data-i]');if(tr&&+tr.dataset.i!==sel){sel=+tr.dataset.i;render()}
+});
+tb.addEventListener('focusout',()=>setTimeout(()=>{if(!tb.contains(document.activeElement)){tb.innerHTML='';render()}},0));
+$('add').addEventListener('click',()=>{rows.push({n:'',p:'',b:''});sel=rows.length-1;sample=false;tb.innerHTML='';render();const ins=tb.querySelectorAll('[data-rk=n]');ins[ins.length-1].focus()});
+
+function parsePaste(text){
+ // 정가나 매입가 중 하나라도 숫자인 줄만 상품으로 읽는다(머리글, 빈 줄은 건너뜀).
+ const ok=v=>{const n=numv(v);return n!==null&&!isNaN(n)};
+ return text.split(/\r?\n/).map(l=>l.split('\t'))
+  .map(a=>({n:(a[0]||'').trim(),p:(a[1]||'').trim(),b:(a[2]||'').trim()}))
+  .filter(r=>ok(r.p)||ok(r.b));
+}
+function doPaste(replace){
+ const got=parsePaste($('paste').value);
+ if(!got.length){$('status').textContent='붙여넣은 내용에서 상품을 찾지 못했어요. 상품명, 정가, 매입가 순서인지 확인해 주세요.';return}
+ rows=replace||sample?got:rows.concat(got);sample=false;sel=0;$('paste').value='';tb.innerHTML='';render();
+ $('status').textContent=`${got.length}개 상품을 ${replace?'불러왔어요':'추가했어요'}.`;
+}
+$('paste-add').addEventListener('click',()=>doPaste(false));
+$('paste-replace').addEventListener('click',()=>doPaste(true));
+
+$('copy').addEventListener('click',async()=>{
+ const {c,e}=cfg();
+ const head=['상품명',`정가(${st.cur})`,`매입가(${st.cur})`,'개당 원가(원)','판매가(원)','이익(원)','이익률','비고'];
+ const lines=[head.join('\t')].concat(rows.map(r=>{const o=e.length?{err:'기준 설정 확인'}:calc(c,r);
+  return o.err?[r.n,r.p,r.b,'','','','',o.err].join('\t'):[r.n,+o.P.toFixed(4),+o.B.toFixed(4),+o.C.toFixed(2),o.S,+o.Profit.toFixed(2),+(o.Margin*100).toFixed(2)+'%',''].join('\t')}));
+ const text=lines.join('\n'),box=$('copy-box');
+ try{await navigator.clipboard.writeText(text);box.hidden=true;$('status').textContent='결과를 복사했어요. 엑셀에 붙여넣으세요.'}
+ catch(err){box.value=text;box.hidden=false;box.focus();box.select();$('status').textContent='자동 복사가 막혀 있어요. 아래 칸이 선택된 상태에서 Ctrl+C로 복사하세요.'}
+});
+
+load();renderSettings();render();
+window.__t={calc,cfg,get st(){return st},set st(v){st=v}};
+}
+</script>
+</body>
+</html>
